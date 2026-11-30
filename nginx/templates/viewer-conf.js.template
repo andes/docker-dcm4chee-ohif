@@ -29,7 +29,7 @@ window.config = {
       {
       // ~ REQUIRED
       // Authorization Server URL
-        authority: 'https://keycloak-<docker-host>/auth/realms/dcm4che',
+        authority: 'https://<docker-host>/auth/realms/dcm4che',
         client_id: 'ohif',
         redirect_uri: '/callback',
         response_type: 'code',
