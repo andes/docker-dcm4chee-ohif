@@ -84,6 +84,12 @@ configure_pacs:
 	docker cp conf/mwl.ldif ldap:mwl.ldif
 	docker exec ldap ldapmodify -x -w "${LDAP_ROOTPASS}" -D "cn=admin,dc=dcm4che,dc=org" -H ldap://localhost:389 -f mwl.ldif || true
 
+# Si los devices cambian (upsert sale con 10) se reinicia `arc` para que cargue
+# la configuracion de LDAP. No hay "subsystem=dcm4chee-arc" en WildFly (es una
+# aplicacion desplegada, no un subsistema): el reload por jboss-cli no existe.
+# La alternativa sin corte es POST /dcm4chee-arc/rs/ctrl/reload, que en la imagen
+# -secure exige un token de Keycloak. Que `arc` quede sano lo verifica el
+# `check` del component `pacs` en catalog, no este target.
 configure_devices:
 	@if [ ! -f conf/devices.ldif ]; then \
 		echo "sin conf/devices.ldif; nada que aplicar"; \
@@ -94,9 +100,8 @@ configure_devices:
 		docker cp scripts/upsert-devices.sh ldap:/tmp/upsert-devices.sh && \
 		docker exec ldap sh /tmp/upsert-devices.sh; rc=$$?; \
 		if [ $$rc -eq 10 ]; then \
-			echo "devices modificados; recargando configuracion del archive"; \
-			docker exec arc jboss-cli.sh -Djavax.net.ssl.trustStore=/opt/wildfly/domain/configuration/https.store -c --controller=localhost:9990 --command="/subsystem=dcm4chee-arc:reload" \
-				|| { echo "reload no disponible; reiniciando arc"; docker restart arc; }; \
+			echo "devices modificados; reiniciando arc para que cargue la configuracion (breve corte del PACS)"; \
+			docker restart arc || exit $$?; \
 		elif [ $$rc -ne 0 ]; then \
 			echo "upsert de devices fallo"; exit $$rc; \
 		fi; \
