@@ -10,6 +10,7 @@ BASE="cn=Devices,cn=DICOM Configuration,dc=dcm4che,dc=org"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 printf '%s' "${LDAP_ROOTPASS:?LDAP_ROOTPASS requerido}" > "$TMP/pw"
+chmod 600 "$TMP/pw"
 AUTH="-x -y $TMP/pw -D cn=admin,dc=dcm4che,dc=org -H ldap://localhost:389"
 
 i=0
@@ -34,9 +35,13 @@ unfold "$FILE" > "$TMP/all.ldif"
 awk -v dir="$TMP" 'BEGIN{RS="";ORS=""}
 	NF{n++; print $0 "\n\n" > (dir "/e" n ".ldif")}' "$TMP/all.ldif"
 
+# Orden numérico (e1, e2, ... e10): el glob e*.ldif ordena como texto
+# (e1, e10, e11, ..., e2) y un AE/conexión se procesaba antes que su device.
 changed=0
-for e in "$TMP"/e*.ldif; do
-	[ -f "$e" ] || continue
+n=1
+while [ -f "$TMP/e$n.ldif" ]; do
+	e="$TMP/e$n.ldif"
+	n=$((n + 1))
 	dn=$(sed -n 's/^dn: //p' "$e" | head -n1)
 	[ -n "$dn" ] || continue
 
