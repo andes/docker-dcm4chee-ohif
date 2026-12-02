@@ -3,7 +3,8 @@ include *.env
 configure:
 	echo "generating configuration files..."
 	mkdir -p conf
-	sed 's/<andes-secret>/${ANDES_SECRET}/g' templates/andes.json.template > conf/andes.json;
+	@echo "sed templates/andes.json.template > conf/andes.json (ANDES_SECRET oculto)"
+	@sed 's/<andes-secret>/${ANDES_SECRET}/g' templates/andes.json.template > conf/andes.json;
 	sed 's/<docker-host>/${ARCHIVE_HOST}/g' templates/ui.json.template > conf/ui.json;
 	sed 's/<docker-host>/${ARCHIVE_HOST}/g' templates/ohif.json.template > conf/ohif.json;
 	sed 's/<aet>/${AE_TITLE}/g' templates/dicom-dcm4chee-arc.properties.template > conf/dicom-dcm4chee-arc.properties;
@@ -43,7 +44,8 @@ delete_all:
 
 add_clients:
 	echo "connecting to keycloak..."
-	docker exec keycloak kcadm.sh config credentials --server http://keycloak:8880/auth --realm master --user ${KEYCLOAK_USER} --password ${KEYCLOAK_PASSWORD};
+	@echo "kcadm.sh config credentials --user ${KEYCLOAK_USER} (password oculta)"
+	@docker exec keycloak kcadm.sh config credentials --server http://keycloak:8880/auth --realm master --user ${KEYCLOAK_USER} --password ${KEYCLOAK_PASSWORD};
 	docker cp conf/ohif.json keycloak:ohif.json;
 	echo "copying configuration files to container..."
 	docker cp conf/andes.json keycloak:andes.json;
@@ -56,7 +58,8 @@ add_clients:
 	docker exec keycloak bash -c 'kcadm.sh add-roles --uusername service-account-andes --rolename user -r dcm4che' || echo 'client role exists'
 
 add_user:
-	docker exec keycloak kcadm.sh config credentials --server http://keycloak:8880/auth --realm master --user ${KEYCLOAK_USER} --password ${KEYCLOAK_PASSWORD};
+	@echo "kcadm.sh config credentials --user ${KEYCLOAK_USER} (password oculta)"
+	@docker exec keycloak kcadm.sh config credentials --server http://keycloak:8880/auth --realm master --user ${KEYCLOAK_USER} --password ${KEYCLOAK_PASSWORD};
 	docker exec keycloak kcadm.sh create users -r dcm4che -s username=imagenes -s enabled=true;
 
 deploy_weasis:
@@ -78,11 +81,13 @@ deploy_weasis:
 	docker exec arc jboss-cli.sh -Djavax.net.ssl.trustStore=/opt/wildfly/domain/configuration/https.store -c --controller=localhost:9990 --command="deployment-overlay add --name=dcm4chee-arc --deployments=weasis-pacs-connector.war --content=WEB-INF/classes/weasis-pacs-connector.properties=/tmp/weasis-pacs-connector.properties,WEB-INF/classes/dicom-dcm4chee-arc.properties=/tmp/dicom-dcm4chee-arc.properties --redeploy-affected"
 	echo "configuring permision for user to viewer.."
 	docker cp conf/weasis.ldif ldap:weasis.ldif
-	docker exec ldap ldapmodify -x -w "${LDAP_ROOTPASS}" -D "cn=admin,dc=dcm4che,dc=org" -H ldap://localhost:389 -f weasis.ldif || true
+	@echo "ldapmodify -f weasis.ldif (password oculta)"
+	@docker exec ldap ldapmodify -x -w "${LDAP_ROOTPASS}" -D "cn=admin,dc=dcm4che,dc=org" -H ldap://localhost:389 -f weasis.ldif || true
 
 configure_pacs:
 	docker cp conf/mwl.ldif ldap:mwl.ldif
-	docker exec ldap ldapmodify -x -w "${LDAP_ROOTPASS}" -D "cn=admin,dc=dcm4che,dc=org" -H ldap://localhost:389 -f mwl.ldif || true
+	@echo "ldapmodify -f mwl.ldif (password oculta)"
+	@docker exec ldap ldapmodify -x -w "${LDAP_ROOTPASS}" -D "cn=admin,dc=dcm4che,dc=org" -H ldap://localhost:389 -f mwl.ldif || true
 
 # Si los devices cambian (upsert sale con 10) se reinicia `arc` para que cargue
 # la configuracion de LDAP. No hay "subsystem=dcm4chee-arc" en WildFly (es una
