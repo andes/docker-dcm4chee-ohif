@@ -1,7 +1,8 @@
 #!/bin/sh
 # Upsert idempotente de devices DICOM (modalidades) declarados en un LDIF.
 # Corre dentro del container ldap. Crea entries que faltan y reemplaza solo los
-# atributos declarados si difieren; nunca borra devices ni atributos extra.
+# atributos declarados si difieren; nunca borra devices ni atributos extra, y
+# los atributos no declarados (p.ej. los que agrega la UI) no fuerzan un MOD.
 # Exit 0 = sin cambios; exit 10 = hubo cambios (el caller recarga el archive).
 set -u
 
@@ -55,7 +56,9 @@ while [ -f "$TMP/e$n.ldif" ]; do
 	# Comparar solo atributos declarados (sin dn/objectClass), ordenados.
 	grep -E '^[A-Za-z]' "$e" | grep -Ev '^(dn|objectClass):' | sort > "$TMP/want"
 	ldapsearch $AUTH -LLL -o ldif-wrap=no -b "$dn" -s base 2>/dev/null \
-		| grep -E '^[A-Za-z]' | grep -Ev '^(dn|objectClass):' | sort > "$TMP/have"
+		| grep -E '^[A-Za-z]' | grep -Ev '^(dn|objectClass):' \
+		| awk -F: 'NR==FNR{want[$1]; next} $1 in want' "$TMP/want" - \
+		| sort > "$TMP/have"
 	if [ "$(cat "$TMP/want")" = "$(cat "$TMP/have")" ]; then
 		echo "OK  $dn"
 		continue

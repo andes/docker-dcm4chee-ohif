@@ -16,6 +16,7 @@ run:
 	make configure
 	docker compose -p dcm4chee up -d
 	make configure_devices
+	make configure_db
 
 stop:
 	docker compose -p dcm4chee stop
@@ -110,6 +111,24 @@ configure_devices:
 		elif [ $$rc -ne 0 ]; then \
 			echo "upsert de devices fallo"; exit $$rc; \
 		fi; \
+	fi
+
+# conf/mwl-shared.sql lo renderiza catalog y es idempotente: crea o reemplaza el
+# trigger de MWL compartida, o lo borra si la instancia no lo declara.
+configure_db:
+	@if [ ! -f conf/mwl-shared.sql ]; then \
+		echo "sin conf/mwl-shared.sql; nada que aplicar"; \
+	else \
+		i=0; \
+		until docker exec db pg_isready -q -U "${POSTGRES_USER}" -d "${POSTGRES_DB}"; do \
+			i=$$((i + 1)); \
+			if [ $$i -gt 24 ]; then echo "db no responde"; exit 1; fi; \
+			sleep 5; \
+		done; \
+		echo "psql -f conf/mwl-shared.sql (password oculta)"; \
+		docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD}" db \
+			psql -v ON_ERROR_STOP=1 -q -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" \
+			< conf/mwl-shared.sql || { echo "aplicar conf/mwl-shared.sql fallo"; exit 1; }; \
 	fi
 
 log: 
